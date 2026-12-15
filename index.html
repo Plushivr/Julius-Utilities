@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Julius Class Utilities</title>
-<meta name="claude:search" content="Ein Dashboard mit eigenen Schul-Werkzeugen, ausgewählt über Kacheln auf einer Startseite; jedes Tool hat oben links ein Seitenmenü zurück zur Startseite. Das erste Tool ist eine Web-App, die getippten Text in die eigene Handschrift verwandelt. Man schreibt jedes Zeichen mit dem Stift in ein Feld mit Hilfslinien, danach setzt die App beliebigen Text daraus zusammen und exportiert ihn als PDF für Notiz-Apps. Einstellungen für Papierformat, Ausrichtung, Lineatur, Größe, Abstände, Farbe und Unordentlichkeit. Text-zu-Handschrift-Konverter, Handschrift-Generator.">
+<meta name="claude:search" content="Ein Dashboard mit eigenen Schul-Werkzeugen, ausgewählt über Kacheln auf einer Startseite; jedes Tool hat oben links ein Seitenmenü zurück zur Startseite. Tools: ein Funktionsgraph, der Funktionen wie sin(x) als Kurven zeichnet und als Datei exportiert, und eine Web-App, die getippten Text in die eigene Handschrift verwandelt. Man schreibt jedes Zeichen mit dem Stift in ein Feld mit Hilfslinien, danach setzt die App beliebigen Text daraus zusammen und exportiert ihn als PDF für Notiz-Apps. Einstellungen für Papierformat, Ausrichtung, Lineatur, Größe, Abstände, Farbe und Unordentlichkeit. Text-zu-Handschrift-Konverter, Handschrift-Generator.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111317);--panel:light-dark(#f1f3f7,#1b1e24);--ink:light-dark(#14161b,#eceef2);--mute:light-dark(#5a6170,#9ba2ae);--line:light-dark(#dadfe7,#2d323b);--acc:light-dark(#2446d6,#8299ff);--on:light-dark(#fff,#0c1030);--ok:light-dark(#11804a,#4fd08c);--bad:light-dark(#c4233b,#ff7b8d)}
@@ -208,6 +208,66 @@ textarea{width:100%;min-height:220px;padding:14px;border-radius:14px;border:1px 
     </div>
   </div>
 </section>
+</main>
+</div>
+
+<div id="tool-fg" hidden>
+<header>
+  <button class="menu" aria-label="Menü öffnen">☰</button>
+  <h1>Funktionsgraph</h1>
+</header>
+<style>
+.fg{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"in pv";gap:20px;align-items:start}
+.fg .in{grid-area:in}
+.fg .pv{grid-area:pv;position:sticky;top:76px}
+@media(max-width:860px){.fg{grid-template-columns:minmax(0,1fr);grid-template-areas:"pv" "in"}.fg .pv{top:62px;z-index:2;background:var(--bg);padding:6px 0 8px}}
+#fg-canvas{display:block;margin:0 auto;background:#fff;border-radius:6px;box-shadow:0 2px 14px #0003}
+.fn{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.fn .dot{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--line);flex:none}
+.fn label{font-family:Georgia,serif;font-style:italic;color:var(--mute);flex:none;font-size:17px}
+.fn input{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:17px;font-family:ui-monospace,Menlo,monospace}
+.fn input.bad{border-color:var(--bad)}
+.fn .del{width:44px;padding:0;flex:none;font-size:20px}
+.fnerr{color:var(--bad);font-size:13px;margin:-4px 0 8px 52px}
+.ex{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ex button{min-height:38px;border-radius:999px;font-size:14px;padding:0 12px;font-family:ui-monospace,Menlo,monospace}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.two label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px}
+.two input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.two input:disabled{opacity:.55}
+</style>
+<main class="fg">
+  <div class="pv">
+    <canvas id="fg-canvas" aria-label="Vorschau des Graphen"></canvas>
+    <p class="pinfo" id="fg-info" style="margin:8px 0 0;text-align:center"></p>
+    <p class="warn" id="fg-msg" style="text-align:center"></p>
+  </div>
+  <div class="in">
+    <div id="fg-fns"></div>
+    <div class="row" style="margin-top:4px"><button id="fg-add">+ Funktion hinzufügen</button></div>
+    <div class="ex" id="fg-ex"></div>
+    <p class="hint">Erlaubt: + − · / ^ ( ) und |x|, dazu sin, cos, tan, √ bzw. sqrt, ln, log, e und π. Komma oder Punkt für Dezimalzahlen. „2x“ heißt 2·x, „x²“ geht auch.</p>
+    <div class="box"><h3>Bereich</h3>
+      <div class="two">
+        <label>x von<input type="number" id="fg-xmin" step="any"></label>
+        <label>x bis<input type="number" id="fg-xmax" step="any"></label>
+        <label>y von<input type="number" id="fg-ymin" step="any"></label>
+        <label>y bis<input type="number" id="fg-ymax" step="any"></label>
+      </div>
+      <label class="t"><input type="checkbox" id="fg-yauto"> y-Bereich automatisch</label>
+      <label class="t"><input type="checkbox" id="fg-deg"> Winkel in Grad (für sin, cos, tan)</label>
+    </div>
+    <div class="box"><h3>Größe &amp; Stift</h3>
+      <div class="two">
+        <label>Breite (mm)<input type="number" id="fg-w" min="20" max="300" step="1"></label>
+        <label>Höhe (mm)<input type="number" id="fg-h" min="20" max="300" step="1"></label>
+      </div>
+      <label class="t" style="flex-wrap:wrap">Stiftdicke <input type="range" id="fg-pen" min="0.1" max="2" step="0.05" style="flex:1;min-width:120px;width:auto;height:auto"> <span id="fg-penv" style="min-width:4.5em"></span></label>
+      <label class="t"><input type="checkbox" id="fg-axes"> Hilfsachsen in der Vorschau (kommen nicht in die Datei)</label>
+    </div>
+    <div class="row"><button id="fg-gn" class="p grow">In Goodnotes öffnen (bearbeitbar)</button><button id="fg-pdf">Als PDF</button></div>
+    <p class="hint">Die Datei enthält nur die Kurven als Kugelschreiber-Striche. In Goodnotes kannst du sie mit dem Lasso auswählen, kopieren und in jedes Notizbuch einfügen.</p>
+  </div>
 </main>
 </div>
 
@@ -879,22 +939,25 @@ fillSettings();
 /* ---------- Dashboard & Menü ---------- */
 const PEN='<svg viewBox="0 0 52 52"><rect width="52" height="52" rx="14" fill="#2446d6"/><path d="M14 36c6-1 8-9 12-9s2 7 6 7 4-5 7-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M33 13l6 6-12 12-7 1 1-7z" fill="#fff"/></svg>';
 const SOON='<svg viewBox="0 0 52 52"><rect width="52" height="52" rx="14" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="2" stroke-dasharray="5 5"/><path d="M26 18v16M18 26h16" stroke="currentColor" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/></svg>';
-const TOOLS=[{id:'handschrift',name:'Handschrift',desc:'Text in deine eigene Handschrift umwandeln und als PDF für Goodnotes speichern.',icon:PEN},
-  {name:'Neues Tool',desc:'Hier kommt bald das nächste Werkzeug hin.',icon:SOON},{name:'Neues Tool',desc:'Noch ein Platz für eine Idee.',icon:SOON}];
+const GRAPH='<svg viewBox="0 0 52 52"><rect width="52" height="52" rx="14" fill="#11804a"/><path d="M8 30c4-13 8-13 12 0s8 13 12 0 8-10 12-5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>';
+const TOOLS=[{id:'handschrift',name:'Handschrift',desc:'Text in deine eigene Handschrift umwandeln und als PDF oder Goodnotes-Datei speichern.',icon:PEN},
+  {id:'funktionsgraph',name:'Funktionsgraph',desc:'Funktionen wie sin(x) oder x² zeichnen und als bearbeitbare Striche in Goodnotes öffnen.',icon:GRAPH},
+  {name:'Koordinatensystem',desc:'Kommt als Nächstes: Achsen, Gitter und Beschriftung mit vielen Einstellungen.',icon:SOON}];
 $('#tools').innerHTML=TOOLS.map(t=>t.id?`<button class="tool" data-go="${t.id}">${t.icon}<b>${t.name}</b><span>${t.desc}</span></button>`
   :`<button class="tool" disabled>${t.icon}<b>${t.name}</b><span>${t.desc}</span><em class="tag">Bald verfügbar</em></button>`).join('');
 $('#d-tools').innerHTML=TOOLS.map(t=>t.id?`<button data-go="${t.id}">${t.name}</button>`:`<button disabled>${t.name} · bald</button>`).join('');
 const drawer=$('#drawer');
 function openMenu(o){drawer.classList.toggle('open',o);drawer.setAttribute('aria-hidden',!o);if(o)$('#d-home').focus()}
-$('#b-menu').onclick=()=>openMenu(true);drawer.querySelector('.shade').onclick=()=>openMenu(false);
+document.querySelectorAll('.menu').forEach(b=>b.onclick=()=>openMenu(true));drawer.querySelector('.shade').onclick=()=>openMenu(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false)});
 function go(id){openMenu(false);if(('#'+id)!==location.hash)location.hash=id;else route()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
 $('#d-home').onclick=()=>go('start');
-function route(){const r=location.hash.slice(1);const tool=r==='handschrift';commit();
-  $('#home').hidden=tool;$('#tool-hs').hidden=!tool;
-  drawer.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-current',b.dataset.go===r));$('#d-home').setAttribute('aria-current',!tool);
-  window.scrollTo(0,0);if(tool){if(!$('#v-font').hidden){sizePad();show()}else renderPreview()}}
+const VIEWS={handschrift:'#tool-hs',funktionsgraph:'#tool-fg'};
+function route(){const r=location.hash.slice(1),v=VIEWS[r];commit();
+  $('#home').hidden=!!v;for(const[k,s]of Object.entries(VIEWS))$(s).hidden=k!==r;
+  drawer.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-current',b.dataset.go===r));$('#d-home').setAttribute('aria-current',!v);
+  window.scrollTo(0,0);if(r==='handschrift'){if(!$('#v-font').hidden){sizePad();show()}else renderPreview()}else if(r==='funktionsgraph')fgRender()}
 window.addEventListener('hashchange',route);
 
 
@@ -918,6 +981,154 @@ $('#p-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   for(const[k,v]of Object.entries(src)){if(v&&typeof v==='object'){const p={};PKEYS.forEach(key=>{if(typeof v[key]===typeof DEF[key])p[key]=v[key]});presets[String(k).slice(0,40)]=p;n++}}
   savePresets();renderPresets();toast(n+' Preset(s) importiert')};
 renderPresets();
+
+
+/* ---------- Funktionsgraph ---------- */
+const FGC=['#1f5fd6','#c4233b','#11804a','#6b2fb3','#e07a10','#14161b'];
+const FGDEF={fns:[{e:'sin(x)',c:'#1f5fd6'}],xMin:-10,xMax:10,yAuto:true,yMin:-5,yMax:5,w:160,h:100,pen:.5,deg:false,axes:true};
+const F=Object.assign({},FGDEF,load('fg.state.v1',{}));
+if(!Array.isArray(F.fns)||!F.fns.length)F.fns=FGDEF.fns.map(f=>({...f}));
+F.fns=F.fns.filter(f=>f&&typeof f.e==='string').slice(0,6).map(f=>({e:f.e,c:FGC.includes(f.c)?f.c:FGC[0]}));if(!F.fns.length)F.fns=[{e:'sin(x)',c:FGC[0]}];
+const saveF=()=>store('fg.state.v1',F);
+const nf=v=>(+v).toLocaleString('de-DE',{maximumFractionDigits:2});
+
+/* Rechen-Parser (ohne eval) */
+const FN1={sin:Math.sin,cos:Math.cos,tan:Math.tan,cot:x=>1/Math.tan(x),asin:Math.asin,acos:Math.acos,atan:Math.atan,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,
+  sqrt:Math.sqrt,abs:Math.abs,ln:Math.log,log:Math.log10,lg:Math.log10,exp:Math.exp,floor:Math.floor,ceil:Math.ceil,round:Math.round,sign:Math.sign};
+const ALIAS={arcsin:'asin',arccos:'acos',arctan:'atan',wurzel:'sqrt',betrag:'abs',sgn:'sign'};
+const TRIG=new Set(['sin','cos','tan','cot']),ATRIG=new Set(['asin','acos','atan']);
+const FGNAMES=[...Object.keys(FN1),...Object.keys(ALIAS),'pi','e','x'].sort((a,b)=>b.length-a.length);
+function tokenize(s){
+  s=s.replace(/^\s*(f\s*\(\s*x\s*\)|y)\s*=/i,'').replace(/[−–]/g,'-').replace(/[·×⋅]/g,'*').replace(/÷/g,'/').replace(/²/g,'^2').replace(/³/g,'^3').replace(/π/g,'pi').replace(/√/g,'sqrt');
+  const t=[];let i=0;
+  while(i<s.length){const c=s[i];
+    if(/\s/.test(c)){i++;continue}
+    if(/[0-9.,]/.test(c)){let j=i;while(j<s.length&&/[0-9.,]/.test(s[j]))j++;const raw=s.slice(i,j).replace(',','.');
+      if(!/^(\d+\.?\d*|\.\d+)$/.test(raw))throw new Error('Die Zahl „'+s.slice(i,j)+'“ stimmt nicht');t.push({k:'n',v:parseFloat(raw)});i=j;continue}
+    if(/[a-zA-Z]/.test(c)){let j=i;while(j<s.length&&/[a-zA-Z]/.test(s[j]))j++;let w=s.slice(i,j).toLowerCase();
+      while(w){const m=FGNAMES.find(n=>w.startsWith(n));if(!m)throw new Error('„'+w+'“ kenne ich nicht');const n=ALIAS[m]||m;
+        t.push(n==='x'?{k:'x'}:n==='pi'?{k:'n',v:Math.PI}:n==='e'?{k:'n',v:Math.E}:{k:'f',v:n});w=w.slice(m.length)}
+      i=j;continue}
+    if('+-*/^()|'.includes(c)){t.push({k:c});i++;continue}
+    throw new Error('Das Zeichen „'+c+'“ ist hier nicht erlaubt')}
+  return t}
+function compile(src,deg){const t=tokenize(src);let p=0;
+  const eat=k=>{if(t[p]&&t[p].k===k){p++;return true}return false};
+  const need=k=>{if(!eat(k))throw new Error(k===')'?'Eine Klammer „)“ fehlt':'Ein „'+k+'“ fehlt')};
+  const starts=tk=>tk&&(tk.k==='n'||tk.k==='x'||tk.k==='f'||tk.k==='(');
+  function expr(){let a=term();for(;;){if(eat('+')){const l=a,r=term();a=x=>l(x)+r(x)}else if(eat('-')){const l=a,r=term();a=x=>l(x)-r(x)}else return a}}
+  function term(){let a=unary();for(;;){if(eat('*')){const l=a,r=unary();a=x=>l(x)*r(x)}else if(eat('/')){const l=a,r=unary();a=x=>l(x)/r(x)}
+    else if(starts(t[p])){const l=a,r=power();a=x=>l(x)*r(x)}else return a}}
+  function unary(){if(eat('-')){const a=unary();return x=>-a(x)}if(eat('+'))return unary();return power()}
+  function power(){const b=primary();if(eat('^')){const e=unary();return x=>Math.pow(b(x),e(x))}return b}
+  function primary(){const tk=t[p];if(!tk)throw new Error('Die Funktion ist noch nicht fertig');
+    if(tk.k==='n'){p++;const v=tk.v;return()=>v}
+    if(tk.k==='x'){p++;return x=>x}
+    if(tk.k==='('){p++;const a=expr();need(')');return a}
+    if(tk.k==='|'){p++;const a=expr();need('|');return x=>Math.abs(a(x))}
+    if(tk.k==='f'){p++;const f=FN1[tk.v];let a;if(eat('(')){a=expr();need(')')}else a=power();
+      if(deg&&TRIG.has(tk.v)){const g=a;a=x=>g(x)*Math.PI/180}
+      if(deg&&ATRIG.has(tk.v)){const g=a;return x=>f(g(x))*180/Math.PI}
+      const g=a;return x=>f(g(x))}
+    throw new Error('Hier passt „'+tk.k+'“ nicht hin')}
+  const fn=expr();
+  if(p<t.length)throw new Error(t[p].k===')'?'Eine Klammer „)“ zu viel':'Hier passt „'+(t[p].k==='n'?nf(t[p].v):t[p].k)+'“ nicht hin');
+  return fn}
+
+/* Abtasten, y-Bereich, Zuschneiden */
+function fgSample(fn,N){const pts=[],dx=(F.xMax-F.xMin)/N;for(let i=0;i<=N;i++){const x=F.xMin+i*dx;let y;try{y=fn(x)}catch(_){y=NaN}pts.push([x,Number.isFinite(y)?y:NaN])}return pts}
+function fgYRange(all){const v=[];all.forEach(ps=>ps.forEach(p=>{if(!isNaN(p[1]))v.push(p[1])}));if(!v.length)return[-1,1];v.sort((a,b)=>a-b);
+  const q=f=>v[Math.round(f*(v.length-1))];let lo=v[0],hi=v[v.length-1];const p2=q(.02),p98=q(.98);
+  if(hi-lo>20*Math.max(p98-p2,1e-9)){lo=p2;hi=p98}
+  if(hi-lo<1e-9){lo-=1;hi+=1}const pad=(hi-lo)*.08;return[lo-pad,hi+pad]}
+function fgPaths(pts,y0,y1){const segs=[],span=y1-y0,inR=y=>y>=y0&&y<=y1;let cur=null,prev=null;
+  const at=(a,b,yb)=>[a[0]+(b[0]-a[0])*(yb-a[1])/(b[1]-a[1]),yb];
+  const end=()=>{if(cur&&cur.length>1)segs.push(cur);cur=null};
+  for(const p of pts){
+    if(isNaN(p[1])){end();prev=null;continue}
+    if(!prev||Math.abs(p[1]-prev[1])>span*1.5){end();prev=p;if(inR(p[1]))cur=[p];continue}
+    const a=inR(prev[1]),b=inR(p[1]);
+    if(a&&b)(cur||(cur=[prev])).push(p);
+    else if(a){(cur||(cur=[prev])).push(at(prev,p,p[1]>y1?y1:y0));end()}
+    else if(b)cur=[at(prev,p,prev[1]>y1?y1:y0),p];
+    else if((prev[1]>y1&&p[1]<y0)||(prev[1]<y0&&p[1]>y1))segs.push([at(prev,p,prev[1]>y1?y1:y0),at(prev,p,p[1]>y1?y1:y0)]);
+    prev=p}
+  end();return segs}
+function fgCompute(){const errs=[],sampled=[];
+  F.fns.forEach((f,i)=>{errs[i]='';if(!f.e.trim())return;try{sampled.push({c:f.c,pts:fgSample(compile(f.e,F.deg),3000)})}catch(e){errs[i]=e.message}});
+  const okX=F.xMax>F.xMin;let y0,y1;
+  if(F.yAuto)[y0,y1]=okX?fgYRange(sampled.map(s=>s.pts)):[-1,1];else{y0=F.yMin;y1=F.yMax}
+  const okY=y1>y0,curves=[];
+  if(okX&&okY)sampled.forEach(s=>fgPaths(s.pts,y0,y1).forEach(seg=>curves.push({c:s.c,pts:seg.map(([x,y])=>({x:(x-F.xMin)/(F.xMax-F.xMin)*F.w,y:(y1-y)/(y1-y0)*F.h}))})));
+  return{errs,y0,y1,curves,okX,okY,empty:!sampled.length}}
+function fgSimplify(pts,d){const r=[pts[0]];for(let i=1;i<pts.length-1;i++){const l=r[r.length-1];if(Math.hypot(pts[i].x-l.x,pts[i].y-l.y)>=d)r.push(pts[i])}r.push(pts[pts.length-1]);return r}
+
+/* Vorschau */
+let fgT;
+function fgSchedule(){clearTimeout(fgT);fgT=setTimeout(fgRender,90)}
+function fgRender(){if($('#tool-fg').hidden)return;const R=fgCompute();
+  document.querySelectorAll('#fg-fns .fn').forEach((row,i)=>{const m=R.errs[i]||'',er=row.nextElementSibling;row.querySelector('input').classList.toggle('bad',!!m);er.textContent=m;er.hidden=!m});
+  if(F.yAuto&&R.okX){$('#fg-ymin').value=+R.y0.toFixed(2);$('#fg-ymax').value=+R.y1.toFixed(2)}
+  $('#fg-msg').textContent=!R.okX?'„x bis“ muss größer sein als „x von“.':!R.okY?'„y bis“ muss größer sein als „y von“.':R.empty?'Gib eine Funktion ein, zum Beispiel sin(x).':'';
+  const cv=$('#fg-canvas'),box=cv.parentElement,cw=Math.min(box.clientWidth||600,700,(innerHeight*.5)*F.w/F.h),chh=cw*F.h/F.w,d=devicePixelRatio||1,k=cw/F.w;
+  cv.style.width=cw+'px';cv.style.height=chh+'px';cv.width=Math.round(cw*d);cv.height=Math.round(chh*d);
+  const x=cv.getContext('2d');x.setTransform(d*k,0,0,d*k,0,0);x.fillStyle='#fff';x.fillRect(0,0,F.w,F.h);
+  if(F.axes&&R.okX&&R.okY){x.strokeStyle='#c3cce0';x.lineWidth=.3;x.setLineDash([1.2,1.2]);x.beginPath();
+    if(F.xMin<0&&F.xMax>0){const X=-F.xMin/(F.xMax-F.xMin)*F.w;x.moveTo(X,0);x.lineTo(X,F.h)}
+    if(R.y0<0&&R.y1>0){const Y=R.y1/(R.y1-R.y0)*F.h;x.moveTo(0,Y);x.lineTo(F.w,Y)}x.stroke();x.setLineDash([])}
+  x.lineWidth=F.pen;x.lineCap=x.lineJoin='round';
+  R.curves.forEach(cu=>{x.strokeStyle=cu.c;x.beginPath();cu.pts.forEach((p,i)=>i?x.lineTo(p.x,p.y):x.moveTo(p.x,p.y));x.stroke()});
+  $('#fg-info').textContent=R.okX&&R.okY?`x: ${nf(F.xMin)} bis ${nf(F.xMax)} · y: ${nf(R.y0)} bis ${nf(R.y1)} · ${nf(F.w)} × ${nf(F.h)} mm`:'';
+  saveF();return R}
+
+/* Eingaben */
+function fgRows(focusLast){const box=$('#fg-fns');box.innerHTML='';
+  F.fns.forEach((f,i)=>{const row=document.createElement('div');row.className='fn';
+    const dot=document.createElement('button');dot.className='dot';dot.style.background=f.c;dot.setAttribute('aria-label','Farbe von '+String.fromCharCode(102+i)+' ändern');
+    const inp=document.createElement('input');inp.id='fg-f'+i;inp.value=f.e;inp.placeholder='z. B. sin(x)';inp.autocomplete='off';inp.spellcheck=false;inp.setAttribute('autocapitalize','off');inp.setAttribute('autocorrect','off');
+    const lb=document.createElement('label');lb.htmlFor=inp.id;lb.textContent=String.fromCharCode(102+i)+'(x) =';
+    const del=document.createElement('button');del.className='del';del.textContent='×';del.setAttribute('aria-label','Funktion entfernen');
+    dot.onclick=()=>{f.c=FGC[(FGC.indexOf(f.c)+1)%FGC.length];dot.style.background=f.c;fgSchedule()};
+    inp.oninput=()=>{f.e=inp.value;fgSchedule()};
+    del.onclick=()=>{if(F.fns.length>1)F.fns.splice(i,1);else f.e='';fgRows();fgSchedule()};
+    row.append(dot,lb,inp,del);const er=document.createElement('div');er.className='fnerr';er.hidden=true;box.append(row,er)});
+  $('#fg-add').disabled=F.fns.length>=6;if(focusLast){const all=box.querySelectorAll('input');all[all.length-1].focus()}}
+const freeColor=()=>FGC.find(c=>!F.fns.some(g=>g.c===c))||FGC[0];
+$('#fg-add').onclick=()=>{if(F.fns.length>=6)return;F.fns.push({e:'',c:freeColor()});fgRows(true);fgSchedule()};
+const FGEX=['sin(x)','cos(x)','tan(x)','x^2','x^3-3x','1/x','√x','e^x','ln(x)','|x|'];
+$('#fg-ex').innerHTML=FGEX.map(e=>`<button data-ex="${e}">${e}</button>`).join('');
+$('#fg-ex').onclick=e=>{const b=e.target.closest('[data-ex]');if(!b)return;let f=F.fns.find(g=>!g.e.trim());
+  if(!f){if(F.fns.length<6){f={e:'',c:freeColor()};F.fns.push(f)}else f=F.fns[F.fns.length-1]}
+  f.e=b.dataset.ex;fgRows();fgSchedule()};
+function fgFill(){$('#fg-xmin').value=F.xMin;$('#fg-xmax').value=F.xMax;$('#fg-ymin').value=F.yMin;$('#fg-ymax').value=F.yMax;
+  $('#fg-yauto').checked=F.yAuto;$('#fg-ymin').disabled=$('#fg-ymax').disabled=F.yAuto;$('#fg-deg').checked=F.deg;$('#fg-axes').checked=F.axes;
+  $('#fg-w').value=F.w;$('#fg-h').value=F.h;$('#fg-pen').value=F.pen;$('#fg-penv').textContent=fmtPen(F.pen)}
+const fgNum=(id,k,min,max)=>$(id).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(isNaN(v)||(min!==undefined&&(v<min||v>max)))return;F[k]=v;fgSchedule()});
+fgNum('#fg-xmin','xMin');fgNum('#fg-xmax','xMax');fgNum('#fg-ymin','yMin');fgNum('#fg-ymax','yMax');fgNum('#fg-w','w',20,300);fgNum('#fg-h','h',20,300);
+$('#fg-yauto').onchange=e=>{F.yAuto=e.target.checked;if(!F.yAuto){const a=parseFloat($('#fg-ymin').value),b=parseFloat($('#fg-ymax').value);if(!isNaN(a))F.yMin=a;if(!isNaN(b))F.yMax=b}
+  $('#fg-ymin').disabled=$('#fg-ymax').disabled=F.yAuto;fgSchedule()};
+$('#fg-deg').onchange=e=>{F.deg=e.target.checked;fgSchedule()};
+$('#fg-axes').onchange=e=>{F.axes=e.target.checked;fgSchedule()};
+$('#fg-pen').oninput=e=>{F.pen=+e.target.value;$('#fg-penv').textContent=fmtPen(F.pen);fgSchedule()};
+
+/* Export */
+const fgFile=()=>{const f=F.fns.find(g=>g.e.trim());return('Graph '+(f?f.e.trim().replace(/√/g,'Wurzel ').replace(/\^/g,' hoch ').replace(/[^\p{L}\p{N}]+/gu,' '):'')).replace(/\s+/g,' ').trim().slice(0,40)};
+const fgTitle=()=>'Graph: '+F.fns.filter(g=>g.e.trim()).map(g=>g.e.trim()).join(', ').slice(0,60);
+function fgReady(){const R=fgCompute();if(!R.okX||!R.okY){toast('Bitte zuerst den Bereich korrigieren');return null}if(!R.curves.length){toast('Es gibt noch keinen Graphen zum Exportieren');return null}return R}
+$('#fg-gn').onclick=async()=>{const R=fgReady();if(!R)return;
+  if(DL)return ask('Die .goodnotes-Datei kann nur in deiner eigenen Version der Seite (GitHub) gespeichert werden, nicht hier in Claude. Hier geht nur der PDF-Export.',[['OK',0,'p']]);
+  try{const{jsPDF}=window.jspdf,o=F.w>F.h?'l':'p',bg=new Uint8Array(new jsPDF({unit:'mm',format:[F.w,F.h],orientation:o}).output('arraybuffer'));
+    const strokes=[];R.curves.forEach(cu=>{const p=fgSimplify(cu.pts,.15);for(let i=0;i<p.length-1;i+=599){const part=p.slice(i,i+600);if(part.length>1)strokes.push({points:part,color:cu.c})}});
+    const bytes=GN.writeGoodnotes({title:fgTitle(),backgrounds:{bg:{pdf:bg,pageCount:1}},pages:[{widthMm:F.w,heightMm:F.h,background:'bg',pdfPage:1,strokes}],pen:{color:'#14161b',widthMm:Math.min(3,Math.max(.1,F.pen))}});
+    const v=GN.validateGoodnotes(bytes,{pages:1,strokesPerPage:[strokes.length]});if(!v.ok)throw new Error('Prüfung fehlgeschlagen: '+v.issues[0]);
+    await saveFile(fgFile()+'.goodnotes',new Blob([bytes],{type:'application/octet-stream'}),true)}catch(e){toast('Fehler: '+e.message)}};
+$('#fg-pdf').onclick=async()=>{const R=fgReady();if(!R)return;
+  try{const{jsPDF}=window.jspdf,o=F.w>F.h?'l':'p',doc=new jsPDF({unit:'mm',format:[F.w,F.h],orientation:o,compress:true,floatPrecision:3});
+    doc.setLineWidth(F.pen);doc.setLineCap('round');doc.setLineJoin('round');
+    R.curves.forEach(cu=>{const p=fgSimplify(cu.pts,.1),d=[];for(let i=1;i<p.length;i++)d.push([p[i].x-p[i-1].x,p[i].y-p[i-1].y]);doc.setDrawColor(cu.c);doc.lines(d,p[0].x,p[0].y,[1,1],'S',false)});
+    await saveFile(fgFile()+'.pdf',doc.output('blob'))}catch(e){toast('Fehler: '+e.message)}};
+fgFill();fgRows();
+const fgRo=new ResizeObserver(()=>fgSchedule());fgRo.observe($('#tool-fg .pv'));
 
 /* ---------- Start ---------- */
 const firstMissing=ALL.findIndex(a=>cnt(a.ch)<S.variants);idx=firstMissing<0?0:firstMissing;
