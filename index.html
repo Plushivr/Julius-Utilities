@@ -126,6 +126,7 @@ label.t input{width:22px;height:22px}
         <button id="b-next" class="p grow">Speichern &amp; weiter →</button>
       </div>
       <label class="t" style="flex-wrap:wrap;margin-top:6px">Zoom <button id="z-out" aria-label="Rauszoomen" style="width:44px;padding:0">−</button><input type="range" id="s-zoom" min="25" max="100" step="5" style="flex:1;min-width:120px"><button id="z-in" aria-label="Reinzoomen" style="width:44px;padding:0">+</button> <span id="s-zoomv" style="min-width:3.5em"></span></label>
+      <label class="t" style="flex-wrap:wrap">Stiftdicke <input type="range" id="s-penr" min="0.1" max="2" step="0.05" style="flex:1;min-width:120px"> <span id="s-penv" style="min-width:4.5em"></span></label>
       <p class="hint">Rauszoomen = die Hilfslinien rücken zusammen und du schreibst kleiner, wie in Goodnotes. Die Strichdicke entspricht deiner eingestellten Stiftstärke.</p>
       <p class="hint">Schreib das Zeichen so, wie du es normal schreibst: Großbuchstaben von der oberen Linie bis zur Grundlinie (dicke Linie), kleine Buchstaben bis zur gestrichelten Linie, Unterlängen (g, p, y) nach unten. Leer lassen und „weiter“ = überspringen.</p>
     </div>
@@ -660,23 +661,28 @@ $('#tab-font').onclick=()=>setTab('font');$('#tab-conv').onclick=()=>setTab('con
 
 /* ---------- Aufnahme-Pad ---------- */
 const pad=$('#pad'),pctx=pad.getContext('2d');
-let PW=0,PH=0,strokes=[],cur=null,dirty=false,penSeen=false,idx=0,vi=0,raf=0;
+let pred=[],PW=0,PH=0,strokes=[],cur=null,dirty=false,penSeen=false,idx=0,vi=0,raf=0;
 const geo=()=>{const u=PH*.46*S.padZoom/100,base=PH/2+.275*u;return{u,base,cap:base-u,xh:base-.6*u,desc:base+.45*u}};
 function sizePad(){const full=$('#padwrap').parentElement.clientWidth;if(!full)return;const w=Math.min(full,720);const old=PW;PW=w;PH=Math.round(w*.72);
   if(old&&old!==PW){const f=PW/old;strokes.forEach(s=>s.forEach(p=>{p[0]*=f;p[1]*=f}))}
   const d=devicePixelRatio||1;pad.style.width=PW+'px';pad.style.height=PH+'px';pad.width=Math.round(PW*d);pad.height=Math.round(PH*d);pctx.setTransform(d,0,0,d,0,0);drawPad()}
-function fillOutline(ctx,o){if(o.length<2)return;ctx.beginPath();ctx.moveTo(o[0][0],o[0][1]);for(let i=1;i<o.length;i++)ctx.lineTo(o[i][0],o[i][1]);ctx.closePath();ctx.fill()}
+function fillOutline(ctx,o){const n=o.length;if(n<3)return;ctx.beginPath();ctx.moveTo((o[0][0]+o[1][0])/2,(o[0][1]+o[1][1])/2);
+  for(let i=1;i<=n;i++){const a=o[i%n],b=o[(i+1)%n];ctx.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}ctx.closePath();ctx.fill()}
+function strokeLine(ctx,p){const X=q=>q.x??q[0],Y=q=>q.y??q[1],n=p.length;if(!n)return;ctx.beginPath();
+  if(n===1){ctx.arc(X(p[0]),Y(p[0]),ctx.lineWidth/2,0,7);ctx.fillStyle=ctx.strokeStyle;ctx.fill();return}
+  ctx.moveTo(X(p[0]),Y(p[0]));for(let i=1;i<n-1;i++)ctx.quadraticCurveTo(X(p[i]),Y(p[i]),(X(p[i])+X(p[i+1]))/2,(Y(p[i])+Y(p[i+1]))/2);
+  ctx.lineTo(X(p[n-1]),Y(p[n-1]));ctx.stroke()}
 const SC=100;
 function outline(pts,size,thin,last,stream=.3){const o=getStroke(pts.map(p=>[p[0]*SC,p[1]*SC,p[2]]),{size:size*SC,thinning:thin,smoothing:.5,streamline:stream,simulatePressure:false,last});const r=[],t=size*SC*.06;let q=null;
   for(const p of o){if(!q||Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])>t){q=p;r.push([p[0]/SC,p[1]/SC])}}return r}
 function drawPad(){const g=geo();pctx.clearRect(0,0,PW,PH);pctx.fillStyle='#fff';pctx.fillRect(0,0,PW,PH);
   const ln=(y,c,w,dash)=>{pctx.strokeStyle=c;pctx.lineWidth=w;pctx.setLineDash(dash);pctx.beginPath();pctx.moveTo(0,y);pctx.lineTo(PW,y);pctx.stroke()};
   ln(g.cap,'#9fb0d6',1,[6,6]);ln(g.xh,'#c9d3ea',1,[3,5]);ln(g.base,'#5d77c2',2,[]);ln(g.desc,'#c9d3ea',1,[2,6]);pctx.setLineDash([]);
-  pctx.fillStyle=S.color;const pw=Math.max(1,g.u*S.pen/S.capH);strokes.forEach(s=>fillOutline(pctx,outline(s,pw,0,s!==cur?.pts,.15)))}
+  pctx.strokeStyle=S.color;pctx.lineWidth=Math.max(1,S.pen*4.5);pctx.lineCap=pctx.lineJoin='round';strokes.forEach(s=>strokeLine(pctx,s===cur?.pts&&pred.length?s.concat(pred):s))}
 function pt(e){const r=pad.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pointerType==='pen'&&e.pressure>0?e.pressure:.5]}
 pad.addEventListener('pointerdown',e=>{if(e.pointerType==='pen')penSeen=true;if(e.pointerType==='touch'&&S.penOnly&&penSeen)return;if(cur)return;e.preventDefault();try{pad.setPointerCapture(e.pointerId)}catch(_){}cur={id:e.pointerId,pts:[pt(e)]};strokes.push(cur.pts);dirty=true;drawPad()});
-pad.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==cur.id)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of (evs.length?evs:[e])){const p=pt(ev),l=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=1.2)cur.pts.push(p)}if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawPad()})});
-const up=e=>{if(!cur||e.pointerId!==cur.id)return;cur=null;drawPad()};
+pad.addEventListener('pointermove',e=>{if(!cur||e.pointerId!==cur.id)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of (evs.length?evs:[e])){const p=pt(ev),l=cur.pts[cur.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=.8)cur.pts.push(p)}try{pred=e.getPredictedEvents?e.getPredictedEvents().slice(0,2).map(pt):[]}catch(_){pred=[]}if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawPad()})});
+const up=e=>{if(!cur||e.pointerId!==cur.id)return;cur=null;pred=[];drawPad()};
 pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
 pad.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 $('#b-undo').onclick=()=>{if(strokes.length){strokes.pop();dirty=true;drawPad()}};
@@ -715,6 +721,8 @@ function renderProgress(){const done=ALL.filter(a=>cnt(a.ch)).length,full=ALL.fi
 
 $('#s-variants').value=S.variants;$('#s-variants').onchange=e=>{commit();S.variants=+e.target.value;vi=Math.min(vi,S.variants-1);saveSet();show();renderProgress()};
 function setZoom(z){z=Math.min(100,Math.max(25,z));if(z===S.padZoom&&$('#s-zoom').value==z)return;commit();S.padZoom=z;$('#s-zoom').value=z;$('#s-zoomv').textContent=z+' %';saveSet();show()}
+const fmtPen=v=>v.toFixed(2).replace('.',',')+' mm';function syncPen(){$('#s-penr').value=S.pen;$('#s-penv').textContent=fmtPen(S.pen)}
+$('#s-penr').oninput=e=>{S.pen=+e.target.value;$('#s-penv').textContent=fmtPen(S.pen);saveSet();drawPad();fillSettings();schedule()};
 $('#s-zoom').value=S.padZoom;$('#s-zoomv').textContent=S.padZoom+' %';$('#s-zoom').oninput=e=>setZoom(+e.target.value);$('#z-in').onclick=()=>setZoom(S.padZoom+10);$('#z-out').onclick=()=>setZoom(S.padZoom-10);
 $('#s-penonly').checked=S.penOnly;$('#s-penonly').onchange=e=>{S.penOnly=e.target.checked;saveSet()};
 
@@ -740,7 +748,7 @@ $('#b-wipe').onclick=async()=>{if(await ask('Wirklich alle aufgenommenen Zeichen
 /* ---------- Layout ---------- */
 function rng(seed){let a=seed>>>0||1;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function variantsOf(ch){let c=ch;for(let i=0;i<5&&c;i++){const vs=(font.glyphs[c]||[]).filter(Boolean);if(vs.length)return vs;c=FALL[c]}return null}
-function pageSize(){const[a,b]=FORMATS[S.format]||FORMATS.A4;return S.orient==='l'?[Math.max(a,b),Math.min(a,b)]:[Math.min(a,b),Math.max(a,b)]}
+function pageSize(){if(S.format==='GN'&&S.orient==='l')return[229.66,143.58];const[a,b]=FORMATS[S.format]||FORMATS.A4;return S.orient==='l'?[Math.max(a,b),Math.min(a,b)]:[Math.min(a,b),Math.max(a,b)]}
 function layout(text){
   const[W,H]=pageSize(),R=rng(S.seed),r=()=>R()*2-1,m=S.messy/100,cap=S.capH;
   const grid=S.paper==='grid'||S.paper==='dots';let lh=Math.max(2,S.lineH);if(grid)lh=Math.max(5,Math.round(lh/5)*5);
@@ -791,7 +799,7 @@ function renderPreview(){if($('#v-conv').hidden)return;const text=$('#txt').valu
     x.setTransform(d*k,0,0,d*k,0,0);x.fillStyle='#fff';x.fillRect(0,0,L.W,L.H);
     x.strokeStyle=S.paper==='lined'?'#b9c6e0':'#d3dbea';x.lineWidth=.2;x.fillStyle='#b7c2d6';
     paperLines(L,(a,b,c2,e)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c2,e);x.stroke()},(a,b)=>{x.beginPath();x.arc(a,b,.3,0,7);x.fill()});
-    x.fillStyle=S.color;pg.glyphs.forEach(g=>glyphOutlines(g).forEach(o=>fillOutline(x,o)));
+    x.fillStyle=x.strokeStyle=S.color;x.lineWidth=S.pen;x.lineCap=x.lineJoin='round';if(S.pressure)pg.glyphs.forEach(g=>glyphOutlines(g).forEach(o=>fillOutline(x,o)));else pg.glyphs.forEach(g=>glyphCenterlines(g).forEach(s=>strokeLine(x,s.points)));
     x.strokeStyle='#e0455c';x.setLineDash([.6,.6]);x.lineWidth=.25;pg.miss.forEach(q=>x.strokeRect(q.x,q.y-S.capH,q.w,S.capH));x.setLineDash([])})}
 $('#txt').value=load('hs.text.v1','')||'';
 $('#txt').addEventListener('input',schedule);
@@ -802,7 +810,12 @@ function buildPDF(L){const{jsPDF}=window.jspdf,o=L.W>L.H?'l':'p',doc=new jsPDF({
     if(S.lines&&S.paper!=='blank'){doc.setDrawColor(S.paper==='lined'?'#b9c6e0':'#d3dbea');doc.setFillColor('#b7c2d6');doc.setLineWidth(.2);
       paperLines(L,(a,b,c,e)=>doc.line(a,b,c,e),(a,b)=>doc.circle(a,b,.3,'F'))}
     doc.setFillColor(S.color);
-    pg.glyphs.forEach(g=>glyphOutlines(g).forEach(ol=>{if(ol.length<3)return;const d=[];for(let j=1;j<ol.length;j++)d.push([ol[j][0]-ol[j-1][0],ol[j][1]-ol[j-1][1]]);doc.lines(d,ol[0][0],ol[0][1],[1,1],'F',true)}))});
+    if(S.pressure)pg.glyphs.forEach(g=>glyphOutlines(g).forEach(ol=>{if(ol.length<3)return;const d=[];for(let j=1;j<ol.length;j++)d.push([ol[j][0]-ol[j-1][0],ol[j][1]-ol[j-1][1]]);doc.lines(d,ol[0][0],ol[0][1],[1,1],'F',true)}));
+    else{doc.setDrawColor(S.color);doc.setLineWidth(S.pen);doc.setLineCap('round');doc.setLineJoin('round');
+      pg.glyphs.forEach(g=>glyphCenterlines(g).forEach(({points:p})=>{const n=p.length;if(n<2)return;const seg=[];let cx=p[0].x,cy=p[0].y;
+        const quad=(qx,qy,ex,ey)=>{seg.push([2/3*(qx-cx),2/3*(qy-cy),ex-cx+2/3*(qx-ex),ey-cy+2/3*(qy-ey),ex-cx,ey-cy]);cx=ex;cy=ey};
+        for(let i=1;i<n-1;i++)quad(p[i].x,p[i].y,(p[i].x+p[i+1].x)/2,(p[i].y+p[i+1].y)/2);seg.push([p[n-1].x-cx,p[n-1].y-cy]);
+        doc.lines(seg,p[0].x,p[0].y,[1,1],'S',false)}))}});
   return doc.output('blob')}
 $('#b-pdf').onclick=async()=>{const text=$('#txt').value;if(!text.trim())return toast('Bitte zuerst Text eingeben');if(!Object.keys(font.glyphs).length)return toast('Noch keine Schrift aufgenommen');
   const btn=$('#b-pdf');btn.disabled=true;btn.textContent='Erstelle PDF …';
@@ -846,7 +859,7 @@ $('#settings').innerHTML=SPEC.map(([k,l,t,a,b,c])=>t==='sel'?`<label>${l}<select
   :t==='pens'?`<div class="sw pens" style="grid-column:1/-1">${[.3,.4,.5,.6,.8,1].map(v=>`<button data-pen="${v}">${String(v).replace('.',',')} mm</button>`).join('')}</div>`
   :`<label style="grid-column:1/-1">${l}<div class="sw">${COLORS.map(c2=>`<button data-c="${c2}" style="background:${c2}" aria-label="Farbe ${c2}"></button>`).join('')}<input type="color" data-k="color"></div></label>`).join('')
   +`<div style="grid-column:1/-1"><button id="b-reset">Einstellungen zurücksetzen</button></div>`;
-function fillSettings(){document.querySelectorAll('#settings [data-k]').forEach(e=>{const v=S[e.dataset.k];if(e.type==='checkbox')e.checked=v;else e.value=v});
+function fillSettings(){if($('#s-penr'))syncPen();document.querySelectorAll('#settings [data-k]').forEach(e=>{const v=S[e.dataset.k];if(e.type==='checkbox')e.checked=v;else e.value=v});
   document.querySelectorAll('#settings [data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c.toLowerCase()===S.color.toLowerCase()));
   document.querySelectorAll('#settings [data-pen]').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.pen-S.pen)<1e-6))}
 $('#settings').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;
