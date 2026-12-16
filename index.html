@@ -1625,7 +1625,7 @@ const STURM=(()=>{
     {k:'str',name:'Stärke & Leben',ic:'💪',max:15,cost:l=>Math.round(40*Math.pow(1.6,l)),eff:l=>'Leben '+(1+0.4*l).toFixed(1)+' · Schaden '+(1+0.3*l).toFixed(1)}];
   const interval=()=>0.5*Math.pow(0.87,S.up.rate),perSpawn=()=>1+S.up.per,sHP=()=>1+0.4*S.up.str,sATK=()=>1+0.3*S.up.str;
   // Welt: x von -RW bis RW, z von 0 (Kanone) nach vorne
-  const RW=5,RL=105,GZ=[15,36],WOFF=3.2,SPZ=0,MAXS=900,MAXE=1100,MAXBOSS=4;
+  const RW=5,RL=105,GZ=[17],WOFF=3.2,SPZ=0,MAXS=900,MAXE=1100,MAXBOSS=4;
   const ER=[0.32,0.75,1.25],ESC=[1,2,3.4],EH=[1,4,10],DROP=[1,6,30],BASEHP=20;
   let T=null,loadP=null,ok3d=false,R,scene,cam,ray,gplane,wrap,W=0,H=0,meshB,meshR,meshBoss,meshSh,cannon,barrel,debrisM,bars=[],flashEl;
   let raf=0,last=0,mode='menu',t=0,shake=0,fps=60;
@@ -1706,13 +1706,9 @@ const STURM=(()=>{
       const wl=labelTex(String(Math.ceil(q.wall.hp)),null,'#ffffff',512,256),wp=new T.Mesh(new T.PlaneGeometry(2.5,1.25),new T.MeshBasicMaterial({map:wl.tex,transparent:true}));
       wp.rotation.y=Math.PI;wp.position.set(cx,.74,wz-.87);g.add(wp);q.wall.mesh=wm;q.wall.lp=wp;q.wall.lb=wl;q.wall.shown=Math.ceil(q.wall.hp);q.wall.z=wz}
     q.obj=g;scene.add(g)}
-  function rollGates(){if(!ok3d)return;clearGates();const n=Math.max(1,wave);
-    GZ.forEach((z,row)=>{const big={t:'mul',v:Math.min(6,3+Math.floor(Math.random()*(2+n/6)))},
-        r=Math.random(),small=r<.5?{t:'mul',v:2}:r<.72?{t:'add',v:6+Math.floor(Math.random()*(5+n))}:r<.88?{t:'div',v:2}:{t:'sub',v:5+Math.floor(Math.random()*(5+n))};
-      const wallOn=Math.random()<.8,whp=Math.round((14+n*9)*Math.pow(1.085,n-1)*(row?1.6:1));
-      const L=Math.random()<.5,mk=(o,x0,x1,wall)=>({...o,z,x0,x1,cd:0,left:o.v,wall:wall?{hp:whp,max:whp}:null});
-      const a=mk(big,L?-RW:0,L?0:RW,wallOn),b=mk(small,L?0:-RW,L?RW:0,false);gates.push(a,b)});
-    gates.forEach(makeGate)}
+  function rollGates(){if(!ok3d)return;const n=Math.max(1,wave),whp=Math.round((16+n*10)*Math.pow(1.085,n-1));
+    if(!gates.length){gates=[{t:'mul',v:2,z:GZ[0],x0:0,x1:RW,cd:0,left:2,wall:null},{t:'mul',v:5,z:GZ[0],x0:-RW,x1:0,cd:0,left:5,wall:{hp:whp,max:whp}}];gates.forEach(makeGate);return}
+    const q=gates[1],w=q.wall;w.hp=w.max=whp;if(!w.mesh.parent){q.obj.add(w.mesh);q.obj.add(w.lp)}w.shown=whp;w.lb.set(String(whp))}
   function breakWall(q){const w=q.wall;w.hp=0;q.obj.remove(w.mesh);q.obj.remove(w.lp);const cx=(q.x0+q.x1)/2;
     for(let i=0;i<26&&debris.length<80;i++)debris.push({x:cx+(Math.random()-.5)*(q.x1-q.x0-.6),y:.4+Math.random()*2,z:w.z+(Math.random()-.5)*1.4,vx:(Math.random()-.5)*6,vy:3+Math.random()*5,vz:Math.random()*4,r:Math.random()*6,t:1});
     const c=Math.round(3+wave*1.5);S.coins+=c;runCoins+=c;shake=Math.min(1,shake+.5)}
@@ -1810,7 +1806,7 @@ const STURM=(()=>{
       if(a==='resume'){mode='play';showPanel(null);last=0}
       if(a==='quit'){hp=0;mode='play';gameOver()}
       if(a==='retry3d')open3d()});
-    addEventListener('keydown',e=>{if($('#vsturm').hidden)return;if(e.key==='ArrowLeft')tx=Math.max(-RW+.7,tx-1);if(e.key==='ArrowRight')tx=Math.min(RW-.7,tx+1)});
+    addEventListener('keydown',e=>{if($('#vsturm').hidden)return;if(e.key==='ArrowLeft')tx=Math.min(RW-.7,tx+1);if(e.key==='ArrowRight')tx=Math.max(-RW+.7,tx-1)});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})}
   function open3d(){initUI();if(ok3d){resize();if(!raf){last=0;raf=requestAnimationFrame(loop)}hudT=0;hud();return}
     showPanel('<h2>🪖 Soldaten-Sturm</h2><p>3D wird geladen …</p>');
