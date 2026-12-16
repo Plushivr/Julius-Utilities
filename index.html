@@ -138,7 +138,8 @@ header.top .back{width:44px;padding:0;font-size:20px}
         <h3>Gegen den Computer</h3>
         <div class="opts">
           <label>Deine Farbe<div class="seg" id="o-col"><button data-v="w">Weiß</button><button data-v="b">Schwarz</button><button data-v="r">Zufall</button></div></label>
-          <label>Stärke<div class="seg" id="o-lvl"><button data-v="1">Anfänger</button><button data-v="2">Leicht</button><button data-v="3">Mittel</button><button data-v="4">Stark</button></div></label>
+          <label>Stärke<div class="seg" id="o-lvl"><button data-v="1">Anfänger</button><button data-v="2">Leicht</button><button data-v="3">Mittel</button><button data-v="4">Geübt</button><button data-v="5">Stark</button><button data-v="6">Meister</button></div></label>
+          <p class="hint" id="sf-info" style="margin:0">Bot wird geladen …</p>
           <label>Schachuhr<div class="seg" id="o-clk"><button data-v="0">Ohne</button><button data-v="3">3 Min</button><button data-v="5">5 Min</button><button data-v="10">10 Min</button><button data-v="15">15 Min</button></div></label>
         </div>
         <div class="row"><button class="p grow" id="c-start">Spiel starten</button></div>
@@ -428,6 +429,7 @@ body.hasbar #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 .btnlike{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg3);color:var(--ink);font-weight:600;cursor:pointer;font-size:15px}
 .crop{width:100%;aspect-ratio:1;border-radius:14px;touch-action:none;background:#000;cursor:grab}
 .dglist{display:flex;flex-direction:column;gap:8px}.dg{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:var(--bg3);border-radius:12px}.dg .dgi{font-size:20px;line-height:1}.dg span:last-child{display:flex;flex-direction:column;gap:2px}.dg small{color:var(--pink);font-size:13px}.dgsum{font-weight:700;margin:14px 0 0;line-height:1.4}
+#o-lvl{display:grid;grid-template-columns:repeat(3,1fr)}#o-lvl button{min-width:0;padding:0 4px}
 .uidc{flex:1;font-size:12px;background:var(--bg);padding:8px;border-radius:8px;overflow-wrap:anywhere;color:var(--mute)}
 </style>
 <nav id="tabbar" aria-label="Hauptnavigation">
@@ -687,7 +689,7 @@ function route(){let r=location.hash.slice(1);const code=/^lobby-[A-Z0-9]{6}$/.t
   if(r.startsWith('online-')||r==='lobby'){if(!nickOk(NICK)){location.hash='online';return}}
   const v=VIEWS[r];$('#start').hidden=!!v;for(const[k,s]of Object.entries(VIEWS))$(s).hidden=k!==r;window.scrollTo(0,0);
   if(r!=='online-liste')closeList();if(r!=='lobby'||(LB&&LB.code!==code))closeLobbyView();
-  if(r==='2048')render48();if(r==='schach')renderBoard();if(r==='online')openOnline();if(r==='online-liste')openList();if(r==='online-neu')openCreate();
+  if(r==='2048')render48();if(r==='schach'){renderBoard();sfLoad()}if(r==='online')openOnline();if(r==='online-liste')openList();if(r==='online-neu')openCreate();
   if(code&&(!LB||LB.code!==code))openLobbyView(code);
   socialRoute(r,pu)}
 const drawer=$('#drawer');
@@ -756,12 +758,33 @@ function getWorker(){if(worker||noWorker)return worker;
     if(cs&&es)worker=new Worker(URL.createObjectURL(new Blob([cs.textContent,'\n',es.textContent,'\nonmessage=e=>{postMessage({id:e.data.id,m:bestMove(e.data.fen,e.data.lvl,e.data.ms)})}'],{type:'text/javascript'})));
     else worker=new Worker('lib/worker.js')}catch(e){noWorker=true;worker=null}
   return worker}
-function think(fen,id,ms){const w=getWorker();
-  const local=()=>new Promise(ok=>setTimeout(()=>ok(window.bestMove(fen,lvl,ms)),60));
+/* Stockfish 19 lite (GPL-3.0, github.com/nmrugg/stockfish.js) als Haupt-Bot, alter Bot als Ersatz */
+const SF_FILE='stockfish-19-lite-single.js',SFL={1:{skill:0,depth:1},2:{skill:3,depth:3},3:{skill:7,depth:6},4:{elo:1800},5:{elo:2300},6:{skill:20}};
+let sf=null,sfState='idle',sfReady=null,sfCur=null,sfChain=Promise.resolve();
+function sfInfo(){const el=$('#sf-info');if(!el)return;el.innerHTML=sfState==='ready'?'🐟 Bot: <b>Stockfish 19</b> – eine der stärksten Schach-Engines (<a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">Open Source, GPL-3.0</a>)'
+  :sfState==='fail'?'Bot: einfacher Ersatz-Bot (Stockfish-Dateien nicht gefunden)':'Bot wird geladen …'}
+function sfLoad(){if(sfState!=='idle')return sfReady;sfState='loading';sfInfo();
+  sfReady=new Promise(ok=>{let w;try{w=new Worker(SF_FILE)}catch(e){sfState='fail';sfInfo();return ok(false)}
+    const fail=()=>{clearTimeout(to);try{w.terminate()}catch(_){}sf=null;sfState='fail';sfInfo();ok(false)},to=setTimeout(fail,12000);
+    w.onerror=fail;w.onmessage=e=>{const l=String(e.data);if(l==='uciok')w.postMessage('isready');
+      else if(l==='readyok'&&sfState==='loading'){clearTimeout(to);sf=w;sfState='ready';w.onerror=()=>{sf=null;sfState='fail';sfInfo();if(sfCur){const c=sfCur;sfCur=null;c(null)}};
+        w.onmessage=ev=>{const s=String(ev.data);if(s.startsWith('bestmove')&&sfCur){const c=sfCur;sfCur=null;const m=s.split(' ')[1];c(m&&m.length>=4&&m!=='(none)'?{from:m.slice(0,2),to:m.slice(2,4),promotion:m[4]}:null)}};sfInfo();ok(true)}};
+    w.postMessage('uci')});return sfReady}
+function sfThink(fen,ms){const run=()=>new Promise(res=>{if(!sf)return res(null);sfCur=res;const L=SFL[lvl]||SFL[3];
+    if(L.elo)['setoption name UCI_LimitStrength value true','setoption name UCI_Elo value '+L.elo].forEach(x=>sf.postMessage(x));
+    else['setoption name UCI_LimitStrength value false','setoption name Skill Level value '+L.skill].forEach(x=>sf.postMessage(x));
+    sf.postMessage('position fen '+fen);sf.postMessage('go movetime '+Math.max(120,Math.round(ms))+(L.depth?' depth '+L.depth:''))});
+  const p=sfChain.then(run);sfChain=p.catch(()=>{});return p}
+function sfStop(){if(sf&&sfCur)sf.postMessage('stop')}
+async function think(fen,id,ms){if(sfState==='idle')sfLoad();if(sfState==='loading')await sfReady;
+  if(sfState==='ready'){const r=await Promise.race([sfThink(fen,ms),wait(ms+6000).then(()=>'TO')]);if(r&&r!=='TO')return r;if(r==='TO')sfStop()}
+  return oldThink(fen,id,ms)}
+function oldThink(fen,id,ms){const w=getWorker(),olvl={1:1,2:1,3:2,4:3,5:4,6:4}[lvl]||2;
+  const local=()=>new Promise(ok=>setTimeout(()=>ok(window.bestMove(fen,olvl,ms)),60));
   if(!w)return local();
   return new Promise(ok=>{const h=e=>{if(e.data.id===id){done();ok(e.data.m)}},err=()=>{done();noWorker=true;worker=null;local().then(ok)},
     done=()=>{w.removeEventListener('message',h);w.removeEventListener('error',err)};
-    w.addEventListener('message',h);w.addEventListener('error',err);w.postMessage({id,fen,lvl,ms})})}
+    w.addEventListener('message',h);w.addEventListener('error',err);w.postMessage({id,fen,lvl:olvl,ms})})}
 
 const sqName=(r,f)=>'abcdefgh'[f]+(8-r);
 function paintBoard(B,C,bottom,sel,targets){B.innerHTML='';const bd=C.board(),hist=C.history({verbose:true}),last=hist[hist.length-1];
@@ -798,7 +821,7 @@ function doMove(m){try{C.move(m)}catch(e){return false}sel=null;targets=[];check
 /* Bedenkzeit wie bei Bots auf chess.com: schnell bei Eröffnung, erzwungenen Zügen und Zurückschlagen,
    länger in komplizierten Stellungen, und mit Uhr passend zur Restzeit */
 function planTime(){const ms=C.moves({verbose:true}),hist=C.history({verbose:true}),n=hist.length,last=hist[n-1],r=Math.random();
-  const lvF={1:.6,2:.8,3:1,4:1.2}[lvl]||1,left=clock?clock[C.turn()]:null;let t;
+  const lvF={1:.6,2:.7,3:.85,4:1,5:1.15,6:1.3}[lvl]||1,left=clock?clock[C.turn()]:null;let t;
   if(ms.length===1)t=300+r*500;
   else if(last&&last.captured&&ms.some(m=>m.to===last.to&&m.captured)&&r<.7)t=450+r*800;
   else if(n<8)t=400+r*1000;
@@ -823,7 +846,7 @@ function askPromo(col){return new Promise(res=>{const pp=$('#pp');pp.innerHTML='
   for(const t of['q','r','b','n']){const b=document.createElement('button');b.textContent=GLYPH[t]+'︎';b.setAttribute('aria-label',{q:'Dame',r:'Turm',b:'Läufer',n:'Springer'}[t]);
     if(col==='w'){b.style.color='#fff';b.style.webkitTextStroke='1.5px #1a1530'}b.onclick=()=>{$('#promo').hidden=true;res(t)};pp.appendChild(b)}
   $('#promo').hidden=false;$('#promo').onclick=e=>{if(e.target.id==='promo'){$('#promo').hidden=true;res(null)}}})}
-function newGame(){reqId++;stopClock();C=new Chess();me=CS.col==='r'?(Math.random()<.5?'w':'b'):CS.col;lvl=+CS.lvl;flip=false;sel=null;targets=[];over=null;thinking=false;
+function newGame(){reqId++;sfStop();if(sf)sf.postMessage('ucinewgame');stopClock();C=new Chess();me=CS.col==='r'?(Math.random()<.5?'w':'b'):CS.col;lvl=+CS.lvl;flip=false;sel=null;targets=[];over=null;thinking=false;
   const mins=+CS.clk;clock=mins?{w:mins*60000,b:mins*60000}:null;running=true;$('#setup').hidden=true;$('#play').hidden=false;saveChess();renderBoard();startClock();if(C.turn()!==me)engineMove()}
 $('#c-start').onclick=newGame;
 $('#c-new').onclick=()=>{reqId++;stopClock();running=false;over=null;thinking=false;sel=null;targets=[];saveChess();$('#setup').hidden=false;$('#play').hidden=true;C=new Chess();clock=null;renderBoard()};
@@ -831,7 +854,7 @@ $('#c-flip').onclick=()=>{flip=!flip;renderBoard()};
 $('#c-undo').onclick=()=>{if(thinking||over)return;reqId++;let m;while((m=C.undo())&&m.color!==me);sel=null;targets=[];saveChess();renderBoard();if(C.turn()!==me)engineMove()};
 $('#c-resign').onclick=()=>{if(over||!running)return;reqId++;thinking=false;over='Aufgegeben – der Computer gewinnt.';stopClock();saveChess();renderBoard()};
 const saved=load('arc.chess.game',null);
-if(saved&&typeof saved.pgn==='string'){try{C=new Chess();if(saved.pgn.trim())C.loadPgn(saved.pgn);me=saved.me==='b'?'b':'w';lvl=+saved.lvl||2;clock=saved.clock||null;over=saved.over||null;running=true;$('#setup').hidden=true;$('#play').hidden=false;
+if(saved&&typeof saved.pgn==='string'){try{C=new Chess();if(saved.pgn.trim())C.loadPgn(saved.pgn);me=saved.me==='b'?'b':'w';lvl=Math.min(6,+saved.lvl||2);clock=saved.clock||null;over=saved.over||null;running=true;$('#setup').hidden=true;$('#play').hidden=false;
   if(!over){startClock();if(C.turn()!==me)engineMove()}}catch(e){C=new Chess();running=false;over=null;$('#setup').hidden=false;$('#play').hidden=true}}
 
 /* ---------- Online Games: Lobbys (Firebase) ---------- */
