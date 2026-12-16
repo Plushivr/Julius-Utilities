@@ -321,7 +321,7 @@ header.top .back{width:44px;padding:0;font-size:20px}
 <section class="view" id="vsturm" hidden>
   <header class="top"><button class="menu" aria-label="Menü öffnen">☰</button><button class="back" aria-label="Zurück zur Übersicht">←</button><h1>Soldaten-Sturm</h1></header>
   <div class="st-wrap" id="st-wrap"><canvas id="st-cv" aria-label="Spielfeld Soldaten-Sturm"></canvas><div id="st-flash"></div><div id="st-banner"></div>
-    <div class="st-hud"><div class="st-l"><b id="st-wave">Welle 0</b><span id="st-kills">0 💀</span><span id="st-army">0 🪖</span></div>
+    <div class="st-hud"><div class="st-l"><b id="st-wave">⏱ 0:00</b><span id="st-kills">0 💀</span><span id="st-army">0 🪖</span></div>
       <div class="st-hpbar"><i id="st-hp"></i><span id="st-hpt">20 / 20</span></div>
       <div class="st-r"><b id="st-coins">0 🪙</b><button id="st-pause" aria-label="Pause"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div>
     <div id="st-panel" hidden></div></div>
@@ -390,7 +390,7 @@ header.top .back{width:44px;padding:0;font-size:20px}
 .st-hpbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ff3d81,#ff8a3d);transition:width .2s}
 .st-hpbar span{position:relative;display:block;text-align:center;font-size:12px;line-height:22px}
 #st-flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px #ff2040;opacity:0}#st-flash.on{animation:stfl .5s ease-out}@keyframes stfl{from{opacity:.9}to{opacity:0}}
-#st-banner{position:absolute;left:0;right:0;top:30%;text-align:center;font:900 clamp(30px,7vw,64px)/1 system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #1b2a66,0 8px 24px #0009;pointer-events:none;opacity:0}#st-banner.on{animation:stbn 2.2s ease-out}@keyframes stbn{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}20%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#st-banner{position:absolute;left:0;right:0;top:15%;text-align:center;font:900 clamp(24px,5.5vw,48px)/1 system-ui,sans-serif;color:#fff;text-shadow:0 4px 0 #1b2a66,0 8px 24px #0009;pointer-events:none;opacity:0}#st-banner.on{animation:stbn 2.2s ease-out}@keyframes stbn{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}20%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 #st-panel{position:absolute;inset:0;display:grid;place-items:center;background:#0d0b1a88;padding:16px}
 #st-panel[hidden]{display:none}
 .st-card{background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:22px;max-width:440px;width:100%;text-align:center;box-shadow:0 20px 60px #0009;max-height:100%;overflow:auto}
@@ -1617,7 +1617,7 @@ async function renderInbox(){const box=$('#i-body');if(!ME||curR!=='inbox')retur
 /* ---------- Soldaten-Sturm 3D (Offline) ---------- */
 const STURM=(()=>{
   const SAVE='arc.sturm';
-  const S=Object.assign({coins:0,best:0,bestK:0},load(SAVE,{}));S.up=Object.assign({rate:0,per:0,str:0},S.up||{});
+  const S=Object.assign({coins:0,bestT:0,bestK:0},load(SAVE,{}));S.up=Object.assign({rate:0,per:0,str:0},S.up||{});
   const save=()=>store(SAVE,S);
   const UPG=[
     {k:'rate',name:'Spawn-Tempo',ic:'⚡',max:15,cost:l=>Math.round(25*Math.pow(1.55,l)),eff:l=>(1/(0.5*Math.pow(0.87,l))).toFixed(1)+' Spawns/s'},
@@ -1625,11 +1625,11 @@ const STURM=(()=>{
     {k:'str',name:'Stärke & Leben',ic:'💪',max:15,cost:l=>Math.round(40*Math.pow(1.6,l)),eff:l=>'Leben '+(1+0.4*l).toFixed(1)+' · Schaden '+(1+0.3*l).toFixed(1)}];
   const interval=()=>0.5*Math.pow(0.87,S.up.rate),perSpawn=()=>1+S.up.per,sHP=()=>1+0.4*S.up.str,sATK=()=>1+0.3*S.up.str;
   // Welt: x von -RW bis RW, z von 0 (Kanone) nach vorne
-  const RW=5,RL=105,GZ=[17],WOFF=3.2,SPZ=0,MAXS=900,MAXE=1100,MAXBOSS=4;
+  const RW=5,RL=80,GZ=[17],WOFF=3.2,SPZ=0,MAXS=1200,MAXE=2600,MAXBOSS=4;
   const ER=[0.32,0.75,1.25],ESC=[1,2,3.4],EH=[1,4,10],DROP=[1,6,30],BASEHP=20;
   let T=null,loadP=null,ok3d=false,R,scene,cam,ray,gplane,wrap,W=0,H=0,meshB,meshR,meshBoss,meshSh,cannon,barrel,debrisM,bars=[],flashEl;
   let raf=0,last=0,mode='menu',t=0,shake=0,fps=60;
-  let px=0,tx=0,press=false,sol=[],ene=[],gates=[],debris=[],wave=0,queue=[],qT=0,breakT=0,hp=BASEHP,kills=0,runCoins=0,spawnAcc=0,uid=0,recoil=0,bannerT=0;
+  let px=0,tx=0,press=false,sol=[],ene=[],gates=[],debris=[],runT=0,eAcc=0,clump=10,bigT=20,bossT=100,wallT=0,minT=60,hp=BASEHP,kills=0,runCoins=0,spawnAcc=0,uid=0,recoil=0,bannerT=0;
   function loadThree(){if(window.THREE)return Promise.resolve();if(loadP)return loadP;
     loadP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='a4-three.min.js';s.onload=()=>window.THREE?ok():no(new Error('leer'));s.onerror=()=>{loadP=null;no(new Error('Datei fehlt'))};document.head.appendChild(s)});return loadP}
   /* ---------- 3D-Aufbau ---------- */
@@ -1639,8 +1639,8 @@ const STURM=(()=>{
       part(new T.BoxGeometry(.15,.46,.18),c.p,-.1,.23,0),part(new T.BoxGeometry(.15,.46,.18),c.p,.1,.23,0),
       part(new T.BoxGeometry(.46,.5,.3),c.b,0,.7,0),
       part(new T.BoxGeometry(.11,.42,.13),c.b,-.29,.72,0),part(new T.BoxGeometry(.11,.42,.13),c.b,.29,.72,0),
-      part(new T.SphereGeometry(.18,10,8),'#f3c99b',0,1.13,0),
-      part(new T.SphereGeometry(.205,10,6,0,Math.PI*2,0,Math.PI/2),c.h,0,1.16,0),
+      part(new T.SphereGeometry(.18,8,6),'#f3c99b',0,1.13,0),
+      part(new T.SphereGeometry(.205,8,4,0,Math.PI*2,0,Math.PI/2),c.h,0,1.16,0),
       part(new T.BoxGeometry(.44,.05,.44),c.h,0,1.16,.02)];
     if(c.crown)g.push(part(new T.ConeGeometry(.16,.28,5),'#ffd23f',0,1.48,0));
     const m=T.mergeGeometries(g.map(x=>x.toNonIndexed()));g.forEach(x=>x.dispose());return m}
@@ -1651,7 +1651,7 @@ const STURM=(()=>{
   function build(){T=window.THREE;wrap=$('#st-wrap');
     R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(2,window.devicePixelRatio||1));R.outputColorSpace=T.SRGBColorSpace;
     const old=$('#st-cv');R.domElement.id='st-cv';R.domElement.setAttribute('aria-label','Spielfeld Soldaten-Sturm');old.replaceWith(R.domElement);
-    scene=new T.Scene();scene.background=new T.Color('#0f1b3d');scene.fog=new T.Fog('#0f1b3d',48,120);
+    scene=new T.Scene();scene.background=new T.Color('#0f1b3d');scene.fog=new T.Fog('#0f1b3d',34,92);
     cam=new T.PerspectiveCamera(52,1,.5,400);
     scene.add(new T.HemisphereLight(0xffffff,0xb8c2dc,2.1));const dl=new T.DirectionalLight(0xffffff,1.5);dl.position.set(5,14,-8);scene.add(dl);
     // Boden + niedrige Wände
@@ -1706,39 +1706,49 @@ const STURM=(()=>{
       const wl=labelTex(String(Math.ceil(q.wall.hp)),null,'#ffffff',512,256),wp=new T.Mesh(new T.PlaneGeometry(2.5,1.25),new T.MeshBasicMaterial({map:wl.tex,transparent:true}));
       wp.rotation.y=Math.PI;wp.position.set(cx,.74,wz-.87);g.add(wp);q.wall.mesh=wm;q.wall.lp=wp;q.wall.lb=wl;q.wall.shown=Math.ceil(q.wall.hp);q.wall.z=wz}
     q.obj=g;scene.add(g)}
-  function rollGates(){if(!ok3d)return;const n=Math.max(1,wave),whp=Math.round((16+n*10)*Math.pow(1.085,n-1));
+  const lvl=()=>1+runT/25,wallHP=()=>{const L=lvl();return Math.round((16+L*10)*Math.pow(1.085,L-1))};
+  const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  function rollGates(){if(!ok3d)return;const whp=wallHP();
     if(!gates.length){gates=[{t:'mul',v:2,z:GZ[0],x0:0,x1:RW,cd:0,left:2,wall:null},{t:'mul',v:5,z:GZ[0],x0:-RW,x1:0,cd:0,left:5,wall:{hp:whp,max:whp}}];gates.forEach(makeGate);return}
-    const q=gates[1],w=q.wall;w.hp=w.max=whp;if(!w.mesh.parent){q.obj.add(w.mesh);q.obj.add(w.lp)}w.shown=whp;w.lb.set(String(whp))}
+    const q=gates[1];q.v=5;q.lb.set(glabel(q));rebuildWall()}
+  function rebuildWall(){const q=gates[1],w=q&&q.wall;if(!w)return;const whp=wallHP();w.hp=w.max=whp;if(!w.mesh.parent){q.obj.add(w.mesh);q.obj.add(w.lp)}w.shown=whp;w.lb.set(String(whp))}
   function breakWall(q){const w=q.wall;w.hp=0;q.obj.remove(w.mesh);q.obj.remove(w.lp);const cx=(q.x0+q.x1)/2;
     for(let i=0;i<26&&debris.length<80;i++)debris.push({x:cx+(Math.random()-.5)*(q.x1-q.x0-.6),y:.4+Math.random()*2,z:w.z+(Math.random()-.5)*1.4,vx:(Math.random()-.5)*6,vy:3+Math.random()*5,vz:Math.random()*4,r:Math.random()*6,t:1});
-    const c=Math.round(3+wave*1.5);S.coins+=c;runCoins+=c;shake=Math.min(1,shake+.5)}
+    const c=Math.round(3+lvl()*1.5);S.coins+=c;runCoins+=c;shake=Math.min(1,shake+.5);wallT=10}
   /* ---------- Einheiten ---------- */
-  function addSol(x,z,g){if(sol.length>=MAXS)return;sol.push({x:Math.max(-RW+.35,Math.min(RW-.35,x)),z,g,hp:sHP(),atk:sATK(),cd:0,id:uid++,hold:false})}
-  function spawnEnemy(type){const n=wave,x=(Math.random()*2-1)*(RW-.6)*(type?0.6:1),m=Math.pow(1.075,n-1),hpv=(type===0?1:type===1?14+n*3:70+n*14)*m;
-    if(type===2&&ene.filter(e=>e.type===2).length>=MAXBOSS)return;
-    ene.push({x,z:RL+Math.random()*6,type,hp:hpv,max:hpv,atk:(type===2?2.2:type===1?1.4:1)*Math.pow(1.045,n-1),spd:type===0?3*(1+Math.min(.9,n*.035)):type===1?2.2:1.5,id:uid++,hold:false})}
-  function startWave(){wave++;rollGates();queue=[];const n=wave,normals=16+n*8,per=Math.min(9,3+Math.floor(n/3)),groups=Math.ceil(normals/per),gap=Math.max(.5,1.7-n*.05);
-    for(let i=0;i<groups;i++)queue.push({at:i*gap,type:0,count:Math.min(per,normals-i*per)});
-    const span=groups*gap,bigs=n>=3?1+Math.floor((n-3)/2):0;for(let i=0;i<bigs;i++)queue.push({at:span*(.25+.65*Math.random()),type:1,count:1});
-    if(n%5===0)queue.push({at:span*.7,type:2,count:1});
-    queue.sort((a,b)=>a.at-b.at);qT=0;banner(n%5===0?'Welle '+n+' · BOSS!':'Welle '+n)}
+  function addSol(x,z,g,vx){if(sol.length>=MAXS)return;sol.push({x:Math.max(-RW+.35,Math.min(RW-.35,x)),z,g,vx:vx||0,hp:sHP(),atk:sATK(),cd:0,id:uid++,hold:false})}
+  function sep(arr,r,dt){const cs=r,m=new Map(),k=(z,x)=>Math.floor(z/cs)*64+Math.floor((x+8)/cs),f0=Math.min(1,dt*14)*.5;
+    for(const u of arr){const kk=k(u.z,u.x);let a=m.get(kk);if(!a)m.set(kk,a=[]);a.push(u)}
+    for(const u of arr){const zi=Math.floor(u.z/cs),xi=Math.floor((u.x+8)/cs);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const a=m.get((zi+dz)*64+xi+dx);if(!a)continue;
+      for(const v of a){if(v===u)continue;const rr=r*(u.type?ESC[u.type]:1)*.5+r*(v.type?ESC[v.type]:1)*.5,ex=u.x-v.x,ez=u.z-v.z,d2=ex*ex+ez*ez;if(d2<rr*rr){const d=Math.sqrt(d2)||.01,f=(rr-d)/d*f0;u.x+=(d2?ex:Math.random()-.5)*f;u.z+=ez*f*.35}}}
+      u.x=Math.max(-RW+.35,Math.min(RW-.35,u.x))}}
+  function spawnEnemy(type,x,z){const n=lvl(),m=Math.pow(1.075,n-1),hpv=(type===0?1:type===1?14+n*3:70+n*14)*m;
+    if(type===2&&ene.filter(e=>e.type===2).length>=MAXBOSS)return;if(ene.length>=MAXE)return;
+    if(x==null)x=(Math.random()*2-1)*(RW-.6)*(type?0.6:1);
+    ene.push({x:Math.max(-RW+.4,Math.min(RW-.4,x)),z:z==null?RL+Math.random()*6:z,type,hp:hpv,max:hpv,atk:(type===2?2.2:type===1?1.4:1)*Math.pow(1.045,n-1),spd:type===0?3*(1+Math.min(.9,n*.035)):type===1?2.2:1.5,id:uid++,hold:false})}
+  const nextClump=()=>Math.round(8+Math.random()*(8+lvl()*2.2));
+  function spawnClump(n){const cx=(Math.random()*2-1)*(RW-1.6),cz=RL+Math.random()*4,sp=Math.sqrt(n)*.9;for(let i=0;i<n;i++)spawnEnemy(0,cx+(Math.random()-.5)*3.4,cz+Math.random()*sp)}
   function banner(s){const b=$('#st-banner');b.textContent=s;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
-  function newRun(){sol=[];ene=[];debris=[];wave=0;hp=BASEHP;kills=0;runCoins=0;spawnAcc=0;breakT=0;startWave();mode='play';hud();showPanel(null)}
+  function newRun(){sol=[];ene=[];debris=[];runT=0;eAcc=0;clump=nextClump();bigT=20;bossT=100;wallT=0;minT=60;hp=BASEHP;kills=0;runCoins=0;spawnAcc=0;rollGates();mode='play';hud();showPanel(null);banner('Los geht’s!')}
   /* ---------- Logik ---------- */
   function update(dt){t+=dt;shake=Math.max(0,shake-dt*3);recoil=Math.max(0,recoil-dt*6);
     px+=(tx-px)*Math.min(1,dt*14);
-    spawnAcc+=dt;const iv=interval();while(spawnAcc>=iv){spawnAcc-=iv;recoil=1;const k=perSpawn();for(let i=0;i<k;i++)addSol(px+(k>1?(i-(k-1)/2)*.34:0)+(Math.random()-.5)*.8,SPZ+2.7+Math.random()*.5,0)}
-    if(queue.length){qT+=dt;while(queue.length&&queue[0].at<=qT){const q=queue.shift();for(let i=0;i<q.count;i++)spawnEnemy(q.type)}}
-    else if(!ene.length){breakT+=dt;if(breakT>1.6){breakT=0;save();startWave()}}
+    spawnAcc+=dt;const iv=interval();while(spawnAcc>=iv){spawnAcc-=iv;recoil=1;const k=perSpawn();for(let i=0;i<k;i++)addSol(px+(k>1?(i-(k-1)/2)*.3:0)+(Math.random()-.5)*.4,SPZ+2.7+Math.random()*.5,0,(Math.random()-.5)*4.6)}
+    runT+=dt;const L=lvl();
+    const RG=gates[1];if(RG){const mv=5+Math.floor(runT/15);if(RG.v!==mv){RG.v=mv;RG.lb.set(glabel(RG))}if(RG.wall&&RG.wall.hp<=0&&(wallT-=dt)<=0)rebuildWall()}
+    eAcc+=dt*(1.4+.55*L+.025*L*L);while(eAcc>=clump){eAcc-=clump;spawnClump(clump);clump=nextClump()}
+    if(L>=2.5&&(bigT-=dt)<=0){spawnEnemy(1);bigT=Math.max(2.5,11-L*.35)}
+    if((bossT-=dt)<=0){spawnEnemy(2);bossT=100;banner('BOSS!')}
+    if(runT>=minT){banner('⏱ '+Math.round(minT/60)+' Min · es wird härter!');minT+=60;save()}
     for(const q of gates)if(q.cd>0&&(q.cd-=dt)<=0){q.cd=0;q.left=q.v;q.lb&&q.lb.set(glabel(q))}
     const grid=new Map();for(const e of ene){const k=Math.floor(e.z/2);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(e);e.hold=false}
     const near=(z,fn)=>{const k=Math.floor(z/2);for(let i=k-1;i<=k+1;i++){const a=grid.get(i);if(a)for(const e of a)if(fn(e))return}};
     const newS=[];
-    for(const s of sol){if(s.hp<=0)continue;if(!s.hold)s.z+=7*dt;s.hold=false;if(s.cd>0)s.cd-=dt;
+    for(const s of sol){if(s.hp<=0)continue;if(!s.hold)s.z+=5.6*dt;s.hold=false;if(s.vx){s.x+=s.vx*dt;s.vx*=Math.exp(-3*dt);if(Math.abs(s.vx)<.05)s.vx=0;s.x=Math.max(-RW+.35,Math.min(RW-.35,s.x))}if(s.cd>0)s.cd-=dt;
       if(s.g<GZ.length){const gz=GZ[s.g],w=gates.find(q=>q.z===gz&&q.wall&&q.wall.hp>0&&s.x>=q.x0&&s.x<=q.x1);
         if(w&&s.z>=w.wall.z-.85){w.wall.hp-=s.atk;s.hp=0;if(w.wall.hp<=0)breakWall(w);continue}
         if(s.z>=gz){s.g++;const q=gates.find(q=>q.z===gz&&s.x>=q.x0&&s.x<=q.x1);
-          if(q){if(q.t==='mul'){for(let i=1;i<q.v;i++)newS.push([s.x+(Math.random()-.5)*.9,s.z-Math.random()*.8,s.g])}
+          if(q){if(q.t==='mul'){for(let i=1;i<q.v;i++){const a=Math.random()*Math.PI*2,r=.35+Math.sqrt(Math.random())*Math.min(2.2,.5+q.v*.12);newS.push([s.x+Math.cos(a)*r,s.z-Math.abs(Math.sin(a))*r*.7,s.g,Math.cos(a)*2.2])}}
             else if(q.t==='div'){if(Math.random()<1-1/q.v){s.hp=0;continue}}
             else if(q.t==='add'&&q.cd<=0){for(let i=0;i<q.v;i++)newS.push([s.x+(Math.random()-.5)*1.6,s.z-Math.random()*1.4,s.g]);q.cd=4;q.lb.set('⏳')}
             else if(q.t==='sub'&&q.cd<=0){s.hp=0;if(--q.left<=0){q.cd=4;q.lb.set('⏳')}else q.lb.set('−'+q.left);continue}}}}
@@ -1747,14 +1757,14 @@ const STURM=(()=>{
       if(!best&&free)for(const e of ene){const dz=e.z-s.z;if(dz>-1&&dz<30){const d=dz*dz+(e.x-s.x)**2;if(d<bd){bd=d;best=e}}}
       if(best){const dx=best.x-s.x;s.x+=Math.sign(dx)*Math.min(Math.abs(dx),4*dt)}
       near(s.z,e=>{if(e.hp<=0)return;const r=.3+ER[e.type];if(Math.abs(e.z-s.z)<r&&Math.abs(e.x-s.x)<r){s.hold=true;e.hold=true;if(s.cd<=0){e.hp-=s.atk;s.hp-=e.atk;s.cd=.3;if(e.hp<=0)kill(e)}return s.hp<=0}})}
-    for(const[x,z,gg]of newS)addSol(x,z,gg);
-    sol=sol.filter(s=>s.hp>0&&s.z<RL+4);
+    for(const[x,z,gg,vx]of newS)addSol(x,z,gg,vx);
+    sol=sol.filter(s=>s.hp>0&&s.z<RL+4);sep(sol,.52,dt);
     const sg=new Map();for(const s of sol){const k=Math.floor(s.z/2);let a=sg.get(k);if(!a)sg.set(k,a=[]);a.push(s)}
     for(const e of ene){if(e.hp<=0)continue;if(!e.hold)e.z-=e.spd*dt;
       let tgt=null,bd=64;const k0=Math.floor(e.z/2);for(let k=k0-4;k<=k0;k++){const a=sg.get(k);if(a)for(const s of a){const dz=e.z-s.z;if(dz>-1&&dz<8){const d=dz*dz+(s.x-e.x)**2;if(d<bd){bd=d;tgt=s}}}}
       if(tgt)e.x+=Math.sign(tgt.x-e.x)*Math.min(Math.abs(tgt.x-e.x),1.4*dt);e.x=Math.max(-RW+.4,Math.min(RW-.4,e.x));
       if(e.z<=SPZ+1.4){e.hp=0;hp-=EH[e.type];shake=Math.min(1,shake+.35+e.type*.3);if(flashEl){flashEl.classList.remove('on');void flashEl.offsetWidth;flashEl.classList.add('on')}}}
-    ene=ene.filter(e=>e.hp>0);
+    ene=ene.filter(e=>e.hp>0);sep(ene,.56,dt);
     for(const d of debris){d.t-=dt;d.vy-=18*dt;d.x+=d.vx*dt;d.y=Math.max(.17,d.y+d.vy*dt);d.z+=d.vz*dt;d.r+=dt*8}debris=debris.filter(d=>d.t>0);
     for(const q of gates)if(q.wall&&q.wall.hp>0){const v=Math.ceil(q.wall.hp);if(v!==q.wall.shown){q.wall.shown=v;q.wall.lb.set(String(v))}}
     if(hp<=0)gameOver()}
@@ -1780,15 +1790,15 @@ const STURM=(()=>{
   function loop(now){raf=requestAnimationFrame(loop);const dt=Math.min(.05,(now-(last||now))/1000);last=now;if(dt>0)fps=fps*.95+(1/dt)*.05;
     if(mode==='play'){update(dt);hud()}else t+=dt;draw()}
   let hudT=0;function hud(){const n=performance.now();if(n-hudT<120&&mode==='play')return;hudT=n;
-    $('#st-wave').textContent='Welle '+wave;$('#st-kills').textContent=kills+' 💀';$('#st-coins').textContent=S.coins+' 🪙';$('#st-army').textContent=sol.length+' 🪖';
+    $('#st-wave').textContent='⏱ '+fmtT(runT);$('#st-kills').textContent=kills+' 💀';$('#st-coins').textContent=S.coins+' 🪙';$('#st-army').textContent=sol.length+' 🪖';
     $('#st-hp').style.width=Math.max(0,hp/BASEHP*100)+'%';$('#st-hpt').textContent=Math.max(0,hp)+' / '+BASEHP}
-  function gameOver(){mode='over';const rec=wave>S.best||(wave===S.best&&kills>S.bestK);if(rec){S.best=wave;S.bestK=kills}save();hudT=0;hud();
-    showPanel(`<h2>${rec?'🏆 Neuer Rekord!':'Durchgebrochen!'}</h2><p class="st-big">Welle ${wave}</p><p>${kills} Gegner besiegt · +${runCoins} 🪙</p><p class="hint">Rekord: Welle ${S.best} (${S.bestK} Gegner)</p>
+  function gameOver(){mode='over';const rec=runT>S.bestT;if(rec){S.bestT=Math.floor(runT);S.bestK=kills}save();hudT=0;hud();
+    showPanel(`<h2>${rec?'🏆 Neuer Rekord!':'Durchgebrochen!'}</h2><p class="st-big">⏱ ${fmtT(runT)}</p><p>${kills} Gegner besiegt · +${runCoins} 🪙</p><p class="hint">Rekord: ${fmtT(S.bestT)} überlebt (${S.bestK} Gegner)</p>
       <div class="st-btns"><button class="p" data-st="play">Nochmal</button><button data-st="shop">⬆️ Upgrades</button><button data-st="menu">Menü</button></div>`)}
   function showPanel(html){const p=$('#st-panel');if(!html){p.hidden=true;p.innerHTML='';return}p.innerHTML='<div class="st-card">'+html+'</div>';p.hidden=false}
-  function menu(){mode='menu';sol=[];ene=[];debris=[];wave=0;rollGates();hudT=0;hud();
-    showPanel(`<h2>🪖 Soldaten-Sturm</h2><p>Wisch die Kanone nach links und rechts. Zerstör die gelben Wände, schick deine Soldaten durch die Multiplikatoren und halt die rote Armee auf!</p>
-      <p class="hint">Rekord: ${S.best?'Welle '+S.best+' ('+S.bestK+' Gegner)':'noch keiner'} · ${S.coins} 🪙</p>
+  function menu(){mode='menu';sol=[];ene=[];debris=[];runT=0;rollGates();hudT=0;hud();
+    showPanel(`<h2>🪖 Soldaten-Sturm</h2><p>Wisch die Kanone nach links und rechts. Zerstör die gelbe Wand, schick deine Soldaten durch die Multiplikatoren und halt die rote Armee so lange auf wie möglich! Der rechte Multiplikator wird mit der Zeit immer stärker.</p>
+      <p class="hint">Rekord: ${S.bestT?fmtT(S.bestT)+' überlebt ('+S.bestK+' Gegner)':'noch keiner'} · ${S.coins} 🪙</p>
       <div class="st-btns"><button class="p" data-st="play">▶ Spielen</button><button data-st="shop">⬆️ Upgrades</button></div>`)}
   let shopBack='menu';
   function shop(from){shopBack=from||mode;if(mode==='play')mode='pause';const back=shopBack==='play'||shopBack==='pause';
@@ -1796,7 +1806,7 @@ const STURM=(()=>{
       return`<div class="st-row"><span class="st-ic">${u.ic}</span><span class="st-t"><b>${u.name} <small>Stufe ${l}/${u.max}</small></b><small>${u.eff(l)}${mx?'':' → '+u.eff(l+1)}</small></span>
         <button class="${!mx&&S.coins>=c?'p':''}" data-buy="${u.k}" ${mx||S.coins<c?'disabled':''}>${mx?'Max':c+' 🪙'}</button></div>`}).join('')}</div>
       <div class="st-btns"><button class="p" data-st="${back?'resume':shopBack==='over'?'play':'menu'}">${back?'▶ Weiter':shopBack==='over'?'▶ Nochmal':'Zurück'}</button>${shopBack==='over'?'<button data-st="menu">Menü</button>':''}</div>`)}
-  function pause(){if(mode!=='play')return;mode='pause';showPanel(`<h2>⏸ Pause</h2><p>Welle ${wave} · ${kills} Gegner</p><div class="st-btns"><button class="p" data-st="resume">▶ Weiter</button><button data-st="shop">⬆️ Upgrades</button><button data-st="quit">Aufgeben</button></div>`)}
+  function pause(){if(mode!=='play')return;mode='pause';showPanel(`<h2>⏸ Pause</h2><p>⏱ ${fmtT(runT)} · ${kills} Gegner</p><div class="st-btns"><button class="p" data-st="resume">▶ Weiter</button><button data-st="shop">⬆️ Upgrades</button><button data-st="quit">Aufgeben</button></div>`)}
   let inited=false;
   function initUI(){if(inited)return;inited=true;
     $('#st-pause').onclick=pause;
